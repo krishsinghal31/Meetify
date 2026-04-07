@@ -6,23 +6,23 @@ import cookieParser from 'cookie-parser';
 import passport from './config/passport.js';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
-import { generalLimiter } from './middleware/rateLimiter.js';
-import { startMeetingReminderCron } from './utils/meetingReminder.js';
+import { generalLimiter } from './src/middleware/rateLimiter.js';
+import { startMeetingReminderCron } from './src/utils/meetingReminder.js';
 
 
-import authRoutes from './routes/authRoutes.js';
-import userRoutes from './routes/userRoutes.js';
-import meetingRoutes from './routes/meetingRoutes.js';
-import messageRoutes from './routes/messageRoutes.js';
-import recordingRoutes from './routes/recordingRoutes.js';
-import notificationRoutes from './routes/notificationRoutes.js';
-import { initSocket } from './socket/socket.js';
+import authRoutes from './src/routes/authRoutes.js';
+import userRoutes from './src/routes/userRoutes.js';
+import meetingRoutes from './src/routes/meetingRoutes.js';
+import messageRoutes from './src/routes/messageRoutes.js';
+import recordingRoutes from './src/routes/recordingRoutes.js';
+import notificationRoutes from './src/routes/notificationRoutes.js';
+import { initSocket } from './src/socket/socket.js';
 
 dotenv.config();
 connectDB();
 startMeetingReminderCron();
 
-import './config/passport.js'; //to Ensure passport strategies are loaded
+import './src/config/passport.js'; //to Ensure passport strategies are loaded
 
 const app = express();
 const httpServer = createServer(app);
