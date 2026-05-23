@@ -1,10 +1,10 @@
 import express from 'express';
 import * as authcontroller from '../controllers/authController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect } from '../middlewares/authMiddleware.js';
 import passport from '../config/passport.js';
-import {generateAccessToken, generateRefreshToken } from '../utils/jwt.js';
+import {generateAccessToken, generateRefreshToken } from '../utils/generateToken.js';
 import User from '../models/User.js';
-import { authLimiter } from '../middleware/rateLimiter.js';
+import { authLimiter } from '../middlewares/rateLimiter.js';
 
 const router = express.Router();
 

@@ -1,40 +1,52 @@
 import crypto from 'crypto';
 import asyncHandler from 'express-async-handler';
-import jwt from 'jsonwevtoken';
+import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { generateAccessToken, generateRefreshToken } from '../utils/generateToken.js';
 import sendEmail from '../utils/sendEmail.js';
 import { resetPasswordTemplate, verifyEmailTemplate, welcomeTemplate } from '../utils/emailTemplates.js';
 
 export const register = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
+  try {
+    const { name, email, password } = req.body;
 
-  if(!name || !email || !password)return res.status(400).json({message: "All fields are required"});
-  const exist = await User.findOne({email});
-  if(exist)return res.status(400).json({message: "User already exists"});
+    if(!name || !email || !password)return res.status(400).json({message: "All fields are required"});
+    const exist = await User.findOne({email});
+    if(exist)return res.status(400).json({message: "User already exists"});
 
-  const user = await User.create({name, email, password});
+    const user = await User.create({name, email, password});
 
-   // Generate email verification token
-  const verifyToken = user.getVerificationToken();
-  await user.save({ validateBeforeSave: false });
+    const plainVerifyToken = user.getVerificationToken();
+    await user.save({ validateBeforeSave: false });
 
-  const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verifyToken}`;
+    const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${plainVerifyToken}`;
 
-  await sendEmail({
-    to: user.email,
-    subject: "Welcome to Meetify- Please verify your email",
-    html: verifyEmailTemplate(verifyUrl, user.name),
-  });
+    let emailSent = false;
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Welcome to Meetify- Please verify your email",
+        html: verifyEmailTemplate(verifyUrl, user.name),
+      });
+      emailSent = true;
+    } catch (err) {
+      console.error('Verification email failed (user was still created):', err.message);
+    }
 
-  res.status(201).json({
-    message: 'Registration successful, please check your email to verify your account',
-    _id: user._id,
-    name: user.name,
-    email: user.email, 
-    accessToken: generateAccessToken(user._id),
-    refreshToken: generateRefreshToken(user._id),
-  });
+    res.status(201).json({
+      message: emailSent
+        ? 'Registration successful, please check your email to verify your account'
+        : 'Registration successful. We could not send the verification email (check server email settings). You can still sign in.',
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      accessToken: generateAccessToken(user._id),
+      refreshToken: generateRefreshToken(user._id),
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Registration failed', error: error.message });
+  }
 });
 
 export const login = asyncHandler(async (req, res) => {
@@ -67,23 +79,27 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 export const verifyEmail = asyncHandler(async (req, res) => {
-  const verifyToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+  const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
   const user = await User.findOne({
-    verifyToken,
-    verifyTokenExpire: { $gt: Date.now() },
+    emailVerificationToken: hashedToken,
+    emailVerificationExpire: { $gt: Date.now() },
   });
   if (!user) return res.status(400).json({ message: 'Invalid or expired token' });
 
   user.isVerified = true;
-  user.verifyToken = undefined;
-  user.verifyTokenExpire = undefined;
+  user.emailVerificationToken = undefined;
+  user.emailVerificationExpire = undefined;
   await user.save({ validateBeforeSave: false });
 
-  await sendEmail({
-    to: user.email,
-    subject: 'Welcome to Meetify!',
-    html: welcomeTemplate(user.name),
-  });
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Welcome to Meetify!',
+      html: welcomeTemplate(user.name),
+    });
+  } catch (err) {
+    console.error('Welcome email failed:', err.message);
+  }
 
   res.json({ message: 'Email verified successfully' });
 });
@@ -94,16 +110,23 @@ export const resendVerificationEmail = asyncHandler(async (req, res) => {
   if (user.isVerified)
     return res.status(400).json({ message: 'Email is already verified' });
 
-  const verifyToken = user.getVerificationToken();
+  const plainVerifyToken = user.getVerificationToken();
   await user.save({ validateBeforeSave: false });
 
-  const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verifyToken}`;
+  const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${plainVerifyToken}`;
 
-  await sendEmail({
-    to: user.email,
-    subject: 'Meetify — Verify your email',
-    html: verifyEmailTemplate(verifyUrl, user.name),
-  });
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Meetify — Verify your email',
+      html: verifyEmailTemplate(verifyUrl, user.name),
+    });
+  } catch (err) {
+    console.error('Resend verification email failed:', err.message);
+    return res.status(503).json({
+      message: 'Could not send email. Check SMTP configuration (EMAIL_HOST, EMAIL_USER, etc.).',
+    });
+  }
 
   res.json({ message: 'Verification email resent successfully' });
 });

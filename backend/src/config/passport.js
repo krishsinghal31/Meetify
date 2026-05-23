@@ -3,12 +3,14 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import User from '../models/User.js';
 
-passport.use(new GoogleStrategy(
- {
-    clientId : process.env.GOOGLE_CLIENT_ID,
-    clientSecret : process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL : process.env.GOOGLE_CALLBACK_URL
- },
+// Only configure Google OAuth if environment variables are provided
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  passport.use(new GoogleStrategy(
+   {
+      clientId : process.env.GOOGLE_CLIENT_ID,
+      clientSecret : process.env.GOOGLE_CLIENT_SECRET,
+      callbackURL : process.env.GOOGLE_CALLBACK_URL
+   },
  async (accessToken, refreshToken, profile, done) => {
   try {
     let user = await User.findOne({ googleId: profile.id });
@@ -50,4 +52,6 @@ passport.deserializeUser(async (id, done) => {
     done(null, user);
 });
 
-module.exports = passport;
+} // End of if statement for Google OAuth configuration
+
+export default passport;

@@ -1,7 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import crypto from 'crypto';
 import Meeting from '../models/Meeting.js';
-import Notification from '../utils/notification.js';
+import { sendMeetingInviteEmail, sendMeetingReminderEmail } from '../utils/notification.js';
 import sendEmail from '../utils/sendEmail.js';
 import { meetingInviteTemplate } from '../utils/emailTemplates.js';
 import User from '../models/User.js';
@@ -181,6 +181,7 @@ export const generateInviteLink = asyncHandler(async (req, res) => {
 });
 
 export const validateInviteLink = asyncHandler(async (req, res) => {
+  const token = req.params.token;
   const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
   const meeting = await Meeting.findOne({ inviteToken: hashedToken, inviteLinkExpire: { $gt: Date.now() }, inviteLinkRevoked: false })
@@ -263,6 +264,7 @@ export const demoteFromHost = asyncHandler(async (req, res) => {
 
 export const validateMeetingCode = asyncHandler(async (req, res) => {
   const meeting = await Meeting.findOne({ meetingCode: req.params.meetingCode })
+    .select('+password')
     .populate('host', 'name avatar');
 
   if (!meeting) return res.status(404).json({ message: 'Invalid meeting code' });

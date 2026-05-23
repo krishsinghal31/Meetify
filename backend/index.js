@@ -1,21 +1,20 @@
 import express from 'express';
 import dotenv from 'dotenv';
-import connectDB from './config/db.js';
+import connectDB from './src/config/db.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import passport from './config/passport.js';
+import passport from './src/config/passport.js';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
-import { generalLimiter } from './src/middleware/rateLimiter.js';
+import { generalLimiter } from './src/middlewares/rateLimiter.js';
 import { startMeetingReminderCron } from './src/utils/meetingReminder.js';
 
-
-import authRoutes from './src/routes/authRoutes.js';
-import userRoutes from './src/routes/userRoutes.js';
-import meetingRoutes from './src/routes/meetingRoutes.js';
-import messageRoutes from './src/routes/messageRoutes.js';
-import recordingRoutes from './src/routes/recordingRoutes.js';
-import notificationRoutes from './src/routes/notificationRoutes.js';
+import authRoutes from './src/route/authRoutes.js';
+import userRoutes from './src/route/userRoutes.js';
+import meetingRoutes from './src/route/meetingRoutes.js';
+import messageRoutes from './src/route/messageRoutes.js';
+import recordingRoutes from './src/route/recordingRoutes.js';
+import notificationRoutes from './src/route/notificationRoutes.js';
 import { initSocket } from './src/socket/socket.js';
 
 dotenv.config();
@@ -29,19 +28,38 @@ const httpServer = createServer(app);
 
 export const io = new Server(httpServer, {
     cors: {
-    origin: process.env.CLIENT_URL,
-    methods: ['GET', 'POST'],
-    credentials: true,
-  },
+      origin: [
+        process.env.CLIENT_URL,
+        'http://localhost:3001',
+        'http://127.0.0.1:3001',
+        'http://127.0.0.1:52606',
+        'http://localhost:3000',
+        'http://localhost:3002',
+        'http://127.0.0.1:3002',
+        'http://127.0.0.1:53816'
+      ],
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      credentials: true,
+    },
 });
 
 initSocket(io);
 
-app.use(cors(
- { origin: process.env.CLIENT_URL,
-   credentials: true
- }
-));
+app.use(cors({
+  origin: [
+    process.env.CLIENT_URL,
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+    'http://127.0.0.1:52606',
+    'http://localhost:3000',
+    'http://localhost:3002',
+    'http://127.0.0.1:3002',
+    'http://127.0.0.1:53816'
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json());
 app.use(cookieParser());
 app.use(passport.initialize());
@@ -62,4 +80,4 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+httpServer.listen(PORT, () => console.log(`Server running on port ${PORT}`));

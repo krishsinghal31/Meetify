@@ -2,7 +2,7 @@ import asyncHandler from 'express-async-handler';
 import Recording from '../models/Recording.js';
 import Meeting from '../models/Meeting.js';
 import cloudinary from '../config/cloudinary.js';
-import { uploadToCloudinary } from '../middleware/uploadMiddleware.js';
+import { uploadToCloudinary } from '../middlewares/uploadMiddleware.js';
 
 export const uploadRecording = asyncHandler(async (req, res) => {
   const { meetingCode } = req.params;

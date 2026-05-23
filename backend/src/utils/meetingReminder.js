@@ -1,58 +1,46 @@
 import cron from 'node-cron';
 import Meeting from '../models/Meeting.js';
-import sendEmail from './sendEmail.js';
-import { meetingReminderTemplate } from './emailTemplates.js';
-
+import { sendMeetingReminderEmail } from './notification.js';
 
 export const startMeetingReminderCron = () => {
-
-  // Runs every minute
-  cron.schedule('* * * * *', async () => {
+  // Run every 5 minutes to check for meetings that need reminders
+  cron.schedule('*/5 * * * *', async () => {
     try {
       const now = new Date();
-      const in30Min = new Date(now.getTime() + 30 * 60 * 1000);
-      const windowStart = new Date(in30Min.getTime() - 30 * 1000); // 29:30
-      const windowEnd   = new Date(in30Min.getTime() + 30 * 1000); // 30:30
+      const fiveMinutesFromNow = new Date(now.getTime() + 5 * 60 * 1000);
+      
+      // Check if MongoDB is available
+      try {
+        // Find meetings that are scheduled in the next 5 minutes and haven't had reminders sent
+        const meetings = await Meeting.find({
+          scheduledAt: {
+            $gte: now,
+            $lte: fiveMinutesFromNow
+          },
+          reminderSent: false,
+          status: 'scheduled'
+        }).populate('host', 'name email');
 
-      // Find meetings starting in ~30 minutes that haven't sent reminder
-      const meetings = await Meeting.find({
-        status: 'scheduled',
-        scheduledAt: { $gte: windowStart, $lte: windowEnd },
-        reminderSent: false,
-      }).populate('participants.user', 'name email')
-        .populate('host', 'name email');
-
-      for (const meeting of meetings) {
-        // Collect all unique participants including host
-        const recipients = new Map();
-
-        recipients.set(meeting.host._id.toString(), meeting.host);
-
-        for (const p of meeting.participants) {
-          if (p.user) recipients.set(p.user._id.toString(), p.user);
-        }
-
-        // Send reminder to each participant
-        for (const user of recipients.values()) {
-          if (!user.email) continue;
-          await sendEmail({
-            to: user.email,
-            subject: `Reminder: "${meeting.title}" starts in 30 minutes`,
-            html: meetingReminderTemplate(
-              user.name,
+        for (const meeting of meetings) {
+          // Send reminder to host
+          if (meeting.host && meeting.host.email) {
+            await sendMeetingReminderEmail(
+              meeting.host.email,
               meeting.title,
               meeting.meetingCode,
               meeting.scheduledAt
-            ),
-          });
+            );
+            
+            // Mark reminder as sent
+            meeting.reminderSent = true;
+            await meeting.save();
+            
+            console.log(`Reminder sent for meeting: ${meeting.title}`);
+          }
         }
-
-        meeting.reminderSent = true;
-        await meeting.save();
-
-        console.log(`Reminder sent for meeting: ${meeting.title}`);
+      } catch (dbError) {
+        console.log('⚠️  Database not available for meeting reminders');
       }
-
     } catch (error) {
       console.error('Meeting reminder cron error:', error.message);
     }

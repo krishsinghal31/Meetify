@@ -4,7 +4,7 @@ import Meeting from '../models/Meeting.js';
 import Message from '../models/Message.js';
 import Recording from '../models/Recording.js';
 import cloudinary from '../config/cloudinary.js';
-import { uploadToCloudinary } from '../middleware/uploadMiddleware.js';
+import { uploadToCloudinary } from '../middlewares/uploadMiddleware.js';
 
 export const getUserProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).select('-password');

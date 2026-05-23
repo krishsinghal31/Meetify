@@ -1,2 +1,15 @@
+# Dependency directories
 node_modules/
+
+# Environment files
 .env
+.env.local
+
+# Local upload files (recordings, avatars, files)
+uploads/
+
+# Log files
+*.log
+
+# System files
+.DS_Store

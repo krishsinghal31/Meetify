@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 
 const participantSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -56,14 +57,33 @@ const meetingSchema = new mongoose.Schema({
    type: Date,
    default: null
   },
+  waitingRoom: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    default: [],
+  },
+  isLocked: {
+    type: Boolean,
+    default: false,
+  },
+  inviteToken: {
+    type: String,
+    default: null,
+  },
+  inviteLinkExpire: {
+    type: Date,
+    default: null,
+  },
+  inviteLinkRevoked: {
+    type: Boolean,
+    default: false,
+  },
 }, { timestamps: true });
 
-meetingSchema.pre('save', async function(next) {
-  if (!this.isModified('password') || !this.password) return next();
+meetingSchema.pre('save', async function() {
+  if (!this.isModified('password') || !this.password) return;
 
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
-  next();
 });
 
 meetingSchema.methods.matchPassword = async function(enteredPassword) {

@@ -1,7 +1,6 @@
 import {socketAuthMiddleware} from './socketMiddleware.js';
 import Meeting from '../models/Meeting.js';
 import Message from '../models/Message.js';
-import Notification from '../models/Notification.js';
 
 const roomParticipants = {};
 
@@ -279,10 +278,12 @@ export const initSocket = (io) => {
         .populate('host', 'name');
         if (!meeting) return socket.emit('error', { message: 'Meeting not found' });
 
-        const alreadyWaiting = meeting.waitingRoomEnabled.some(
+        const waiting = meeting.waitingRoom || [];
+        const alreadyWaiting = waiting.some(
           (id) => id.toString() === socket.user._id.toString()
         );
         if(!alreadyWaiting){
+          if (!meeting.waitingRoom) meeting.waitingRoom = [];
           meeting.waitingRoom.push(socket.user._id);
           await meeting.save();
         }
@@ -318,7 +319,7 @@ export const initSocket = (io) => {
 
           const alreadyIn = meeting.participants.some( (p) => p.user.toString() === userId );
           if(!alreadyIn){
-            meeting.participants.push({ user: userId, role: 'participant' });
+            meeting.participants.push({ user: userId, role: 'attendee' });
           }
           await meeting.save();
 
@@ -345,18 +346,22 @@ socket.on('message-edited', ({ meetingCode, messageId, newContent }) => {
 });
 
 //real time notification handling
-socket.on('send-notification', async ({ recipientId, type, title, body, data }) => {
+socket.on('send-notification', ({ recipientId, type, title, body, data }) => {
   try {
-    const notification = await Notification.create({
-      recipient: recipientId,
+    const notification = {
       sender: socket.user._id,
+      recipient: recipientId,
       type,
       title,
       body,
       data: data || {},
-    });
+      createdAt: new Date(),
+    };
 
-    const recipientSocket = [...io.sockets.sockets.values()].find( s => s.user && s.user._id.toString() === recipientId );
+    const recipientSocket = [...io.sockets.sockets.values()].find(
+      (s) => s.user && s.user._id.toString() === recipientId
+    );
+
     if (recipientSocket) {
       recipientSocket.emit('new-notification', notification);
     }

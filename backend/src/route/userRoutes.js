@@ -1,26 +1,40 @@
 import express from 'express';
-import controller from '../controllers/userController.js';
-import { protect, isAdmin } from '../middleware/authMiddleware.js';
-import { uploadImage } from '../middleware/uploadMiddleware.js';
+import {
+  getUserProfile,
+  updateUserProfile,
+  updateAvatar,
+  deleteUserAccount,
+  searchUsers,
+  getUserDashboard,
+  getAllUsers,
+  banUser,
+  unbanUser,
+  getAllMeetings,
+  deleteAnyMeeting,
+  makeUserAdmin,
+  getDashboardStats
+} from '../controllers/userController.js';
+import { protect, isAdmin } from '../middlewares/authMiddleware.js';
+import { uploadImage } from '../middlewares/uploadMiddleware.js';
 
 const router = express.Router();
 
 router.use(protect);
 
-router.get('/profile', controller.getUserProfile);
-router.put('/profile', controller.updateUserProfile);
-router.put('/avatar', uploadImage.single('avatar'), controller.updateAvatar);
-router.delete('/account', controller.deleteUserAccount);
-router.get('/dashboard', controller.getUserDashboard);
-router.get('/search', controller.searchUsers);
+router.get('/profile', getUserProfile);
+router.put('/profile', updateUserProfile);
+router.put('/avatar', uploadImage.single('avatar'), updateAvatar);
+router.delete('/account', deleteUserAccount);
+router.get('/dashboard', getUserDashboard);
+router.get('/search', searchUsers);
 
 // ─── Admin Routes ────────>
-router.get('/admin/all', isAdmin, controller.getAllUsers);
-router.get('/admin/stats', isAdmin, controller.getDashboardStats);
-router.put('/admin/ban/:id', isAdmin, controller.banUser);
-router.put('/admin/unban/:id', isAdmin, controller.unbanUser);
-router.get('/admin/meetings', isAdmin, controller.getAllMeetings);
-router.delete('/admin/meetings/:id', isAdmin, controller.deleteAnyMeeting);
-router.put('/admin/make-admin/:id', isAdmin, controller.makeUserAdmin);
+router.get('/admin/all', isAdmin, getAllUsers);
+router.get('/admin/stats', isAdmin, getDashboardStats);
+router.put('/admin/ban/:id', isAdmin, banUser);
+router.put('/admin/unban/:id', isAdmin, unbanUser);
+router.get('/admin/meetings', isAdmin, getAllMeetings);
+router.delete('/admin/meetings/:id', isAdmin, deleteAnyMeeting);
+router.put('/admin/make-admin/:id', isAdmin, makeUserAdmin);
 
 export default router;
